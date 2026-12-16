@@ -80,7 +80,7 @@ svg,.face{flex:none;display:inline-block;vertical-align:middle;pointer-events:no
   border-radius:var(--round)}
 #nav{display:flex;height:var(--nav);align-items:stretch;bottom:var(--bottom);pointer-events:auto}
 #nav .nav{flex:1;flex-direction:column;gap:2px;position:relative;font-size:16px}
-.nav svg{color:var(--deep);width:29px;height:29px}
+.nav>svg{color:var(--deep);width:29px;height:29px}
 .nav .dot{position:absolute;top:11px;left:calc(50% + 10px);width:12px;height:12px;
   border:2px solid var(--paper);border-radius:50%;background:#df783e}
 #action{bottom:calc(var(--nav) + var(--bottom) + 10px)}
@@ -215,7 +215,7 @@ svg,.face{flex:none;display:inline-block;vertical-align:middle;pointer-events:no
   .rank .meter{left:44px;bottom:7px}
   .population{font-size:14px;min-width:77px;padding-left:3px}
   #nav .nav{font-size:14px}
-  .nav svg{width:25px;height:25px}
+  .nav>svg{width:25px;height:25px}
   #action{bottom:calc(var(--nav) + var(--bottom) + 8px)}
   #objective{gap:3px;padding:8px 5px 8px 9px}
   #objective .goal-go{font-size:14.5px;min-width:76px;padding:0 10px;min-height:46px}
@@ -443,7 +443,7 @@ svg,.face{flex:none;display:inline-block;vertical-align:middle;pointer-events:no
 .pin-icon>svg,.task-symbol>svg{filter:drop-shadow(0 1px 1px #8847203b)}
 .pin-check,.pin-seal{width:18px;height:18px;right:-5px;bottom:-4px}
 .pin-seal{position:absolute;filter:drop-shadow(0 1px 1px #52261380)}
-.pin-check svg,.nav-state svg{stroke-width:3.5}
+.pin-check svg,.nav-state svg{stroke-width:3.5;color:white;width:15px;height:15px}
 #flags .leader{pointer-events:none;position:absolute;top:0;left:0;height:3px;background:#fffbe6;
   transform-origin:0 50%;border-radius:4px;box-shadow:0 0 0 1px #51341860,0 2px 3px #26100455}
 #flags .leader:after{content:'';position:absolute;right:-3px;top:-2px;border-radius:50%;width:7px;height:7px;
@@ -578,6 +578,12 @@ svg,.face{flex:none;display:inline-block;vertical-align:middle;pointer-events:no
 #flags .flag.sign.destination.brief:not(.waiting):not(.off){min-height:40px}
 #flags .flag.sign.brief .pin-icon{max-width:34px;max-height:34px}
 #flags .flag.sign.brief .pin-icon>svg{max-width:32px;max-height:32px}
+
+
+#flags .flag.sign.waiting.brief{flex-direction:column;gap:0;justify-content:center;border-radius:12px}
+#flags .flag.sign.waiting.brief .pin-icon{width:20px;height:20px}
+#flags .flag.sign.waiting.brief .pin-icon>svg{width:19px;height:19px}
+#flags .flag.sign.waiting.brief .clock{font-size:12px;line-height:1.04}
 
 
 </style>
@@ -81856,6 +81862,19 @@ const BaySound=(()=>{
   // ---- Cues. fn(e,k,a,x): k is a small random detune, a the amount 0..1. ----
   // Categories: c contact (never ducked, priority), u interface, n near world, f far world.
   const CUES={
+    // Compressing a pocket under the heel of the hand. The bench supplies
+    // these at the same travelled distances as its small tactile pulses.
+    press:['c',(e,k)=>{
+      const f=r(115,170)*k;
+      tone(e,0,f,67,.175,.137,'sine',.009);
+      hiss(e,0,532*k,.151,.22,.93,'bandpass',232*k,.01);
+      hiss(e,.027,1320*k,.088,.075,1.12,'bandpass',780*k,.005);
+      if(rnd()<.64){
+        const dt=r(.018,.056);
+        tone(e,dt,f*1.52,f*2.86,.059,.063,'triangle',.003);
+        click(e,dt+.016,1170*k,.092,1.5,.034);
+      }
+    },.103],
     // Dough rolls over and lands: soft heavy slap, flour puff.
     fold:['c',(e,k)=>{
       tone(e,0,128*k,54,.22,.5,'sine',.006);hiss(e,0,360*k,.2,.42,.7,'lowpass',220,.008);
@@ -81908,7 +81927,10 @@ const BaySound=(()=>{
     // Seeds into a furrow: light ticks, a soft pat of earth.
     seed:['c',(e,k)=>{
       let at=0;for(let i=0,n=3+Math.floor(r(0,2.99));i<n;i++){click(e,at,r(3800,6500),r(.05,.1),3,.007);at+=r(.016,.04);}
-      hiss(e,.06,700*k,.07,.11,1);tone(e,.06,160*k,90,.05,.06,'sine',.002);
+      hiss(e,.06,700*k,.07,.11,1);tone(e,.06,210*k,140,.046,.048,'triangle',.002);
+      for(let i=0;i<3;i++){
+        const f=r(750,1690);tone(e,r(.01,.1),f,f*.79,r(.016,.039),.027,'triangle',.001);
+      }
     }],
     // A sweep through stalks or leaves, moving to the right.
     swish:['c',(e,k)=>{
@@ -81921,6 +81943,18 @@ const BaySound=(()=>{
       tone(e,.018,235*k,83,.097,.05,'triangle',.002);
       let at=.06;for(let i=0;i<7;i++){hiss(e,at,r(700,2400),r(.02,.045),r(.03,.07)*(1-i*.1),1.2);at+=r(.018,.045);}
     },.04],
+    // A sprout has broken through the wet furrow. A small drop releases an
+    // air bubble. Its rising pitch and delayed spray carry on small speakers.
+    drip:['c',(e,k)=>{
+      const f=r(395,910)*k,d=r(.038,.088);
+      tone(e,0,f,f*r(1.7,2.4),d,.076,'sine',.003);
+      hiss(e,.003,f*2.7,.064,.125,1.3,'bandpass',f*1.1,.003);
+      if(rnd()<.6){
+        const dt=r(.018,.056);
+        tone(e,dt,f*1.41,f*2.26,.056,.031,'sine',.002);
+        click(e,dt,f*3.4,.058,1.2,.018);
+      }
+    },.06],
     // Water lands on soil: a pat, a spatter, a sip of earth.
     splash:['c',(e,k)=>{
       const f=r(480,620)*k;tone(e,0,f,f*r(1.43,2.1),r(.05,.12),.05,'sine',.002);hiss(e,0,750*k,.09,.08,.9);
@@ -82026,29 +82060,33 @@ const BaySound=(()=>{
   };
   const BUS_OF={c:'contact',u:'ui',n:'world',f:'far'};
   // Per-cue loudness trim, dB, measured so that soft details are not lost under the bed.
-  const TRIM={clod:3,splash:6,steam:2,saw:4,tile:3,mallet:-1,release:8,cut:6,grain:5,seed:4,crack:3,pluck:3,paper:5,queue:3,coins:4,grill:3,oven:3,barge:2,fold:-2,sack:-3};
+  const TRIM={clod:1,drip:2.5,splash:4,steam:2,saw:4,tile:3,mallet:-1,release:8,cut:6,grain:5,seed:5,crack:4,pluck:3,paper:5,queue:3,coins:4,grill:3,oven:3,barge:2,fold:-2,sack:-3};
 
   // ---- Rubs: a continuous voice per material: two or three noise bands, grit grains,
   // a touch-down transient and, for dough and water, a lift-off tail. ----
   // a/b/c: [filter, f at rest, f at full speed, Q, gain]. cad: grit spacing at rest. tau: fade.
   // flow: grit keeps coming while renewed even without movement (a stream, not friction).
   const RUB={
-    dough:{buf:'brown',a:['lowpass',420,760,.9,.26], b:['bandpass',1300,1800,1.3,.03],c:['lowpass',120,170,.8,.2],cad:.2,tau:.06},
-    stone:{buf:'brown',a:['bandpass',220,380,.9,.55],b:['bandpass',2000,2800,1.1,.045],c:['lowpass',120,180,.8,.25],cad:.045,tau:.09,hum:[46,68,.05]},
-    earth:{buf:'white',a:['bandpass',760,1250,.9,.4], b:['highpass',3000,3600,.7,.055],cad:.07,tau:.05},
-    straw:{buf:'white',a:['bandpass',2600,3900,.8,.2], b:['highpass',5200,6000,.7,.075],cad:.05,tau:.04},
-    husk: {buf:'white',a:['bandpass',1900,2900,1.5,.24],b:['bandpass',4000,4800,1,.065],cad:.07,tau:.045},
-    water:{buf:'white',a:['bandpass',1900,2500,.55,.18],b:['bandpass',520,700,.8,.14],c:['lowpass',140,160,.8,.12],cad:.075,tau:.08,flow:true},
+    dough:{buf:'brown',a:['bandpass',275,495,.86,.343], b:['bandpass',1350,2100,1.3,.088],c:['lowpass',120,170,.8,.047],cad:.25,tau:.053},
+    stone:{buf:'white',a:['bandpass',278,498,.83,.36],b:['bandpass',1410,2680,1.23,.087],c:['lowpass',134,185,.8,.20],cad:.073,tau:.076,hum:[77,129,.027]},
+    earth:{buf:'white',a:['bandpass',680,1180,.79,.292], b:['bandpass',2240,3560,1.3,.067],c:['lowpass',140,185,.8,.21],cad:.082,tau:.05},
+    straw:{buf:'white',a:['bandpass',1950,3180,.88,.136],b:['highpass',5400,6200,.7,.039],cad:.056,tau:.052},
+    husk: {buf:'white',a:['bandpass',910,2280,1.6,.259],b:['bandpass',3750,4700,1,.047],cad:.082,tau:.045},
+    water:{buf:'white',a:['bandpass',1700,2200,.65,.105],b:['bandpass',493,714,.78,.139],c:['lowpass',140,160,.8,.075],cad:.088,tau:.08,flow:true},
     peel: {buf:'white',a:['bandpass',600,950,1.3,.38], b:['bandpass',2400,3200,1,.05],c:['lowpass',150,200,.8,.15],cad:.1,tau:.05},
     slice:{buf:'white',a:['bandpass',2400,3400,.9,.19],b:['bandpass',900,1300,1.2,.12],cad:.06,tau:.04}
   };
   // Grit: the grains of a rub. l is the current level 0..1.
   const GRIT={
     // Soft squish of the mass rolling under the palm, now and then a sticky tack.
-    dough:(e,l)=>{const k=r(.85,1.2),s=r(.22,.47)*l;
+    dough:(e,l)=>{const k=r(.85,1.2),s=r(.52,1.03)*l;
       hiss(e,0,354*k,.18,.2*s,.8);tone(e,.003,144*k,55,.16,.053*s,'triangle',.003);
       hiss(e,.081,1510*k,.066,.048*s,1.22);tone(e,.096,275*k,141*k,.084,.013*s);
-      if(rnd()<.3)tone(e,.05,240*k,520,.03,.04*l,'sine',.003);},
+      if(rnd()<.58){
+        tone(e,.05,240*k,520,.056,.046*l,'sine',.003);
+        click(e,.07,1750*k,.066*l,1.7,.024);
+        hiss(e,.086,620*k,.117,.13*l,.73,'bandpass',328*k,.009);
+      }},
     // Grain cracking between the stones, a hollow knock of the runner, meal sifting out.
     stone:(e,l)=>{click(e,0,r(1800,3600),.05*l,3,.008);
       if(rnd()<.25){const k=r(.9,1.1);tone(e,0,155*k,104*k,.12,.05*l,'triangle',.002);hiss(e,0,823*k,.078,.03*l,1.5);}
@@ -82062,7 +82100,7 @@ const BaySound=(()=>{
       hiss(e,0,3000,.04,.045*l,1);},
     // The rose of the can: droplets striking, a bubble now and then, a deeper glug.
     water:(e,l)=>{hiss(e,0,r(1470,3680),r(.046,.089),r(.05,.11)*l,.8);
-      if(rnd()<.46){const f=r(480,1150);tone(e,.008,f,f*r(1.23,1.96),r(.036,.086),r(.012,.03)*l);}
+      if(rnd()<.63){const f=r(480,1150);tone(e,.008,f,f*r(1.23,1.96),r(.036,.086),r(.026,.06)*l);}
       if(rnd()<.18)tone(e,.03,r(160,280),r(340,460),.14,.03*l);
       hiss(e,r(.02,.05),r(1500,3000),.03,r(.03,.06)*l,1);},
     // Wooden peel over board or hearth stone: chatter of the edge, flour grit.
@@ -82085,7 +82123,8 @@ const BaySound=(()=>{
   };
   // Lift-off: dough lets go of the palm (quieter than the 'release' cue); the can drips.
   const TAIL={
-    dough:e=>{hiss(e,0,1160,.103,.05,1.3);tone(e,.01,105,251,.082,.02);},
+    dough:e=>{hiss(e,0,1160,.103,.112,1.3);tone(e,.01,105,251,.082,.065);
+      click(e,.026,1840,.093,1.42,.022);tone(e,.059,204,413,.052,.037,'sine',.002);},
     water:e=>{hiss(e,0,1920,.171,.06,.87);tone(e,.115,545,876,.074,.012);hiss(e,.21,1350,.086,.035,.72);tone(e,.33,r(700,1000),r(1300,1700),.05,.01);}
   };
 
@@ -82367,7 +82406,8 @@ const BaySound=(()=>{
     // A voice whose stop could not be pushed further is replaced in time; the old one fades by itself.
     if(!v||t>v.endAt-A.hold-.05){v=rubs[mat]=newRub(mat);}
     if(t-v.last>.25&&ONSET[mat])rubCue(ONSET[mat],x,1); // a fresh stroke: new voice or after a pause
-    const lv=.25+.75*Math.sqrt(a);
+    // Seeds trickling from paper are lighter than a hoe breaking the bed.
+    const lv=(.24+.76*Math.sqrt(a))*(mat==='earth'&&sceneName==='sow'?.50:1);
     hold(v.a.g,P.a[4]*lv,t,P.tau);hold(v.b.g,P.b[4]*lv*(.5+.5*a),t,P.tau);
     v.a.f.setTargetAtTime(P.a[1]+(P.a[2]-P.a[1])*a,t,.03);v.b.f.setTargetAtTime(P.b[1]+(P.b[2]-P.b[1])*a,t,.03);
     if(v.c){hold(v.c.g,P.c[4]*lv,t,P.tau);v.c.f.setTargetAtTime(P.c[1]+(P.c[2]-P.c[1])*a,t,.05);}
@@ -82377,7 +82417,8 @@ const BaySound=(()=>{
     try{v.src.stop(endAt);if(v.hum)v.hum.o.stop(endAt);v.endAt=endAt;}catch(_){}
     v.level=lv;v.x=x;v.last=t;S.rubRenew++;
     if(t>=v.next&&(P.flow||a>.03)){ // grains of the material: only while moving (or flowing)
-      v.next=t+P.cad*(1.25-.75*a)*r(.8,1.25);rubCue(GRIT[mat],x,lv);
+      v.next=P.flow?t+r(.043,.112):t+P.cad*(1.2-.58*a)*r(.78,1.25);
+      rubCue(GRIT[mat],P.flow?lim(x+r(-.08,.08),0,1):x,lv);
     }
     duck(t);
     return true;
@@ -86048,7 +86089,11 @@ const DoughBench=(()=>{
       g.contact=(g.contact||0)+d;
       const beat=soft?.51:t==='load'||t==='take'?.58:.68;
       if(time-pulseAt<109)return;
-      if(g.contact>=beat){pulseAt=time;g.contact=0;buzz(soft?6:7);}
+      if(g.contact>=beat){
+        pulseAt=time;g.contact=0;
+        if(soft)play('press',t==='knead'?.86:.35,x);
+        buzz(soft?6:7);
+      }
     }
     function toolAt(x,y){
       const s=work.stage;
@@ -86094,8 +86139,8 @@ const DoughBench=(()=>{
         const p=pointAt(g.tool,x,y);
         if(p){
           const before=g.p,dt=Math.max(1e-3,(now-g.at)/1000);
-          step(p,y);
-          const d=g.started?dist(before,g.p):0;
+          const changed=step(p,y);
+          const d=g.started&&changed?dist(before,g.p):0;
           if(g.started&&!g.done&&(g.tool==='knead'||g.tool==='shape'))trail.sweep(g,g.p,time);
           feel(d,clamp(x),dt);
         }
@@ -88864,7 +88909,7 @@ const SoilBench=(()=>{
         units.forEach((u,i)=>{
           if(sites[i]||Math.hypot(u.x-p[0],(u.z-p[1])*1.21)>=SOIL.WET+SOIL.SITE_PAD)return;
           sites[i]=1;siteAt[i]=time;changed++;
-          if(time-lastDrop>70){lastDrop=time;sound('drop',.5,project([u.x,u.z])[0]/view.w);haptic(6);}
+          if(time-lastDrop>90){lastDrop=time;sound('drip',.72,project([u.x,u.z])[0]/view.w);haptic(6);}
         });
       }
       return changed;
@@ -91540,7 +91585,8 @@ const BayUI=(()=>{
       const glyph='<span class="pin-icon">'+art+badge+'</span>';
       result.push({id,act,content:glyph+copy,cls:'sign '+kind+(focus?' destination':'')+(ready?' available':''),
         heading:focus?task.cta:name+' · '+(ready?'Ready':kind?'Check progress':'Open'),priority,group,
-        glyph,focus,compact:kind.startsWith('waiting')?glyph+clock(!o.built?o.opens:j?.until||trip?.until):glyph});
+        glyph,focus,compact:kind.startsWith('waiting')?glyph+clock(!o.built?o.opens:j?.until||trip?.until):glyph,
+        timed:kind.startsWith('waiting')});
     }
     result.sort((a,b)=>a.priority-b.priority);
     return result;
@@ -91755,8 +91801,12 @@ const BayUI=(()=>{
           cx=m.targets.reduce((n,a)=>n+a[0],0)/m.targets.length;
           cy=Math.min(...m.targets.map(a=>a[1]));
         }
-      }else if(m.glyph&&!fits(cx-m.normalW*.5,cy-gap-m.normalH,m.normalW,m.normalH)){
-        mode='brief';
+      }else if(m.glyph){
+        // Leave the next roof at least a 40px badge. The two bakery lots
+        // have different sightlines to the upper wheat field on small phones.
+        const crowding=m.normalW>50&&marks.some(q=>q!==m&&q.p&&!q.placed&&!q.grouped&&
+          Math.abs(q.p[0]-cx)<m.normalW*.5+25&&Math.abs(q.p[1]-31-(cy-gap-m.normalH*.5))<m.normalH*.5+26);
+        if(crowding||!fits(cx-m.normalW*.5,cy-gap-m.normalH,m.normalW,m.normalH))mode='brief';
       }
       const showMode=state=>{
         if(state===m.mode)return;
@@ -91764,7 +91814,7 @@ const BayUI=(()=>{
         node.classList.toggle('off',state==='off');node.classList.toggle('small',state==='small');
         node.classList.toggle('many',state.startsWith('fields'));node.classList.toggle('brief',state==='brief');
         node.innerHTML=state==='off'?'<span class="bearing">'+A.icon('next',19)+'</span>'+m.glyph:
-          state==='small'?m.compact:state==='normal'?m.initial:state==='brief'?m.glyph:
+          state==='small'?m.compact:state==='normal'?m.initial:state==='brief'?(m.timed?m.compact:m.glyph):
           m.glyph+'<b>'+m.targets.length+' fields</b>';
         node.setAttribute('aria-label',label);node.title=label;
         m.mode=state;meters(node);
