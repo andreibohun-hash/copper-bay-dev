@@ -425,7 +425,7 @@ svg,.face{flex:none;display:inline-block;vertical-align:middle;pointer-events:no
 #nav .nav{color:var(--ink);text-shadow:none;font-size:15px;gap:0}
 #nav .nav+.nav::before{background:#cbb59475;width:1px}
 #nav .nav>svg{height:42px;width:42px;filter:drop-shadow(0 1px 1px #8e592d4f)}
-.nav-state,.pin-check,.task-symbol i{display:grid;place-items:center;position:absolute;border-radius:20px;
+.nav-state,.pin-check,.task-locator{display:grid;place-items:center;position:absolute;border-radius:20px;
   color:#fff;background:#168457;box-shadow:0 0 0 1.8px #fffbea,0 1px 2px 2px #163c2a52}
 .nav-state{width:20px;height:20px;left:calc(50% + 6px);top:3px;font-size:14px;font-style:normal}
 .nav-state.barn{background:#bf5632}
@@ -438,7 +438,7 @@ svg,.face{flex:none;display:inline-block;vertical-align:middle;pointer-events:no
 #objective .goal-text{gap:12px}
 .task-symbol,.pin-icon{position:relative;display:grid;place-items:center;flex:none}
 .task-symbol{width:46px;height:46px;border-radius:16px;background:#f9eacc;box-shadow:inset 0 1px 2px #80572d25}
-.task-symbol i{width:18px;height:18px;bottom:-2px;right:-2px;background:#246269}
+.task-locator{width:18px;height:18px;bottom:-2px;right:-2px;background:#246269}
 .pin-icon .face{box-shadow:0 0 0 1.4px #ffe4a4}
 .pin-icon>svg,.task-symbol>svg{filter:drop-shadow(0 1px 1px #8847203b)}
 .pin-check,.pin-seal{width:18px;height:18px;right:-5px;bottom:-4px}
@@ -496,7 +496,7 @@ svg,.face{flex:none;display:inline-block;vertical-align:middle;pointer-events:no
   .goal-text .copy small{font-size:13px}
   .task-symbol{width:37px;height:37px;border-radius:12px}
   .task-symbol>svg,.task-symbol>.mini{width:36px;height:36px}
-  .task-symbol i{width:16px;height:16px}
+  .task-locator{width:16px;height:16px}
   #nav .nav{font-size:14px}
   #nav .nav>svg{width:37px;height:37px}
   #flags .flag.sign.destination b{font-size:14px}
@@ -90715,6 +90715,15 @@ const Enamel=(()=>{
       path('M0 11Q11 10 10 -3Q0 0 0 11Z',gold,'#9b5817',1.9)+
       line('M-7 1L-4 5M7 1L4 5',sugar,1.8)+'</g>').join('')+'</g>';
   const pictures={
+    // Picking seeds needs its own silhouette: a sprout emerging from soil.
+    // The full ripe crop is reserved for the ready-to-harvest sign.
+    sprout:el(32,55,26,6,'#934b2640')+
+      path('M7 52Q10 43 18 44Q21 37 31 39Q41 35 45 42Q55 42 57 52Q39 62 7 52Z',wood,edge,2.7)+
+      line('M19 48L23 47M37 50L43 48M26 53L28 53','#f5c27e',3.1)+el(49,45,2,1.3,edge)+el(15,51,2,1.4,edge)+
+      path('M30 33C14 38 6 29 4 11Q29 9 30 33Z',jade,'#24573d',2.8)+
+      path('M33 26C32 9 43 4 60 4C60 21 51 31 33 26Z',jade,'#24573d',2.8)+
+      line('M31 45Q28 24 48 13M31 38L14 20','#20583b',5.1)+
+      line('M31 44Q29 25 48 13M31 37L14 20','#c9e36f',2.3)+line('M38 16Q43 10 54 9M9 15Q19 14 24 21','#e7f69a',2.7),
     wheat:wheatEar(12,21,-24,.72)+wheatEar(49,16,27,.81)+wheatEar(29,7,-4,.99)+
       path('M27 47Q11 46 7 32Q27 35 33 48M34 47Q43 33 57 34Q47 47 36 50',jade,'#456128',2)+
       path('M26 50L23 60L37 60L35 50',gold,edge,2)+rect(22,45,19,7,3,red,edge,1.9)+line('M26 47H36','#ffb18a',2),
@@ -90901,7 +90910,8 @@ const BayArt=(()=>{
   function item(id,n=36,cut=null){
     if(['wheat','flour','bus','train','boat','barn','build','orders'].includes(id))return Enamel.draw(id,n);
     if(painting[id])return svg(n,painting[id]);
-    if(['school','dock','deck','bakery','field'].includes(id))return miniature(id,n);
+    if(id==='field')return Enamel.draw('sprout',n);
+    if(['school','dock','deck','bakery','house'].includes(id))return miniature(id,n);
     if(id==='bread')return loaf(n,cut);
     if(id==='beam')return svg(n,[0,1,2].map((i)=>'<g transform="translate('+(i===2?10:1)+' '+(1+i*14)+')"><path d="M3 16 37 2l12 5v9L15 30 3 25z" fill="#925230" stroke="#733d28" stroke-width="2"/><path d="M4 16 37 3l11 4-33 14Z" fill="#f3bd72"/><path d="M4 17l10 4v8L4 25Z" fill="#d9934e"/><path d="M19 22l24-10" stroke="#cc8a51" stroke-width="1.8"/></g>').join(''));
     if(['star','coin','hand','mill','timer','lock','corn'].includes(id))return Enamel.draw(id,n);
@@ -91005,6 +91015,12 @@ const BayUI=(()=>{
       const target=/^(work|site):/.test(act)?act.split(':')[1]:site;
       return {site,target,name,sub,cta,act,pic};
     };
+    // A project is anchored to its proposed *empty* lot. Its address is
+    // stable through pan and zoom, and is shared by the badge and preview.
+    const project=(type,name,sub,cta,pic=type)=>{
+      const lot=T.spots(s,type)[0]||null;
+      return {...g('@lot',name,sub,lot?cta:'Find room','plan:'+type,pic),lot,project:type};
+    };
     const train=()=>g('train','Freight train',station.until?(station.arrived?'2 beams ready':'Back in '+clock(station.until)):
       'Bread '+Math.min(2,bread+station.load)+'/2',station.arrived?'Collect':station.until?'View train':bread+station.load>=2?'Load train':'Bake bread',
       station.until||bread+station.load>=2?'show:train':'site:bakery',station.until?'train':'bread');
@@ -91045,8 +91061,8 @@ const BayUI=(()=>{
       return g('bakery','Auto unlocked','2 bread · 4 min','Open bakery','site:bakery');
     if(T.built(s,'school')&&!s.breakfast&&bread>=2)return bus(T.tickets(s).find(t=>t.id==='school'));
     if(T.built(s,'dock')&&!s.harbor.trips&&bread>=2&&!s.harbor.until)return dock();
-    if(s.breakfast&&!T.one(s,'house')&&s.coins>=40)return g('school','New homes','Room for 30','Build home','plan:house','house');
-    if(s.harbor.trips&&!T.one(s,'deck')&&stock(s,'beam')>=4)return g('dock','Boardwalk','4 beams','Extend pier','plan:deck','beam');
+    if(s.breakfast&&!T.one(s,'house')&&s.coins>=40)return project('house','New homes','Room for 30','Build home');
+    if(s.harbor.trips&&!T.one(s,'deck')&&stock(s,'beam')>=4)return project('deck','Boardwalk','4 beams','Extend pier','beam');
     const pending=s.sites.find(o=>!o.built&&['school','dock','deck','house','field'].includes(o.type));
     if(pending&&bread>=2)return g(pending.id,T.designs[pending.type].name,'Opens in '+clock(pending.opens),'View site','site:'+pending.id,'build');
     if(T.cornOpen(s)&&!s.grill&&stock(s,'corn')>=6)return bus(T.tickets(s).find(t=>t.id==='corn'));
@@ -91067,7 +91083,7 @@ const BayUI=(()=>{
     if(idle&&T.cornOpen(s)&&!s.packets&&!s.seenSeeds)return g(idle.id,'Next crop','Wheat or corn','Pick seeds','site:'+idle.id,'field');
     if(s.branch&&T.built(s,s.branch)&&(!T.one(s,'school')||!T.one(s,'dock'))&&stock(s,'beam')>=4&&s.coins>=40){
       const other=s.branch==='school'?'dock':'school';
-      return g(s.branch,'Next project',T.designs[other].name,'Build','plan:'+other,other);
+      return project(other,'Next project',T.designs[other].name,other==='school'?'Build school':'Build pier');
     }
     if(bread>=2)return (!T.built(s,'school')||!T.built(s,'dock'))&&stock(s,'beam')<4?train():bus(T.tickets(s)[0]);
     if(flour>=6)return g('bakery','Bakery','Flour '+flour+'/6','Bake bread','site:bakery');
@@ -91079,8 +91095,8 @@ const BayUI=(()=>{
   function task(s,v){
     const g=goal(s);
     if(v.collapsed)return circle('collapse','up','Show goal','folded');
-    const locate='<span class="task-symbol">'+marked(s,g.pic,43)+'<i>'+icon(s.manualPin?'pin':'target',14)+'</i></span>';
-    return '<div id="objective">'+btn('locate',locate+title(g.name,g.sub),'goal-text',false,'Find '+(T.designs[T.site(s,g.target)?.type]?.name||'town'))+
+    const locate='<span class="task-symbol">'+marked(s,g.pic,43)+'<i class="task-locator">'+icon(s.manualPin?'pin':'target',14)+'</i></span>';
+    return '<div id="objective">'+btn('locate',locate+title(g.name,g.sub),'goal-text',false,'Find '+(T.designs[g.project||T.site(s,g.target)?.type]?.name||'town'))+
       btn(g.act,g.cta+icon('chev',16),'goal-go primary')+circle('collapse','down','Hide goal','shrinker')+'</div>';
   }
 
@@ -91541,6 +91557,11 @@ const BayUI=(()=>{
     const task=goal(s);
     const check='<i class="pin-check">'+icon('check',15)+'</i>';
     const progress=(until,duration)=>'<i class="pin-meter" data-end="'+until+'" data-duration="'+duration+'"><i></i></i>';
+    if(task.lot){
+      const glyph='<span class="pin-icon">'+miniature(task.project,35)+'</span>';
+      result.push({id:'@lot',act:task.act,lot:task.lot,content:glyph+'<b>'+task.cta+'</b>'+icon('chev',15),
+        heading:task.cta,cls:'sign destination',priority:0,glyph,focus:true,compact:glyph});
+    }
     // A tall, named destination means "do this". A clock means waiting.
     // Tick marks belong only to things that are actually ready to use.
     for(const o of s.sites){
@@ -91732,8 +91753,10 @@ const BayUI=(()=>{
     const next=v.plan?.mode==='place'||v.plan?.mode==='land'?
       U.btn('nextSpot',A.icon('rotate',20)+' Next spot','next-spot'):'';
     const html=specs.map(x=>U.btn(x.act,x.content,'flag '+x.cls,false,x.heading||x.id)).join('')+next;
-    if(html===lastFlags)return;
-    flags.innerHTML=html;lastFlags=html;meters(flags);
+    const lot=specs.find(m=>m.lot)?.lot;
+    const key=lot?html+'@'+lot.x+','+lot.z:html;
+    if(key===lastFlags)return;
+    flags.innerHTML=html;lastFlags=key;meters(flags);
     const addLine=()=>{
       const line=document.createElement('span');
       line.className='leader';line.hidden=true;flags.prepend(line);return line;
@@ -91778,11 +91801,14 @@ const BayUI=(()=>{
     if(!toast.hidden)taken.push({x:toast.offsetLeft-toast.offsetWidth*.5,y:toast.offsetTop,w:toast.offsetWidth,h:toast.offsetHeight});
     if(v.plan&&flags.querySelector('.next-spot'))flags.lastElementChild.style.top=Math.round(freeHeight-54)+'px';
     for(const m of marks){
-      m.p=m.id==='@plan'?view.project(v.plan.x*C.PITCH,Landscape.h(v.plan.z*C.PITCH)+(v.plan.mode==='land'?1.1:3.34),v.plan.z*C.PITCH):
+      m.p=m.lot?view.project(m.lot.x*C.PITCH,Landscape.h(m.lot.z*C.PITCH)+.16,m.lot.z*C.PITCH):
+        m.id==='@plan'?view.project(v.plan.x*C.PITCH,Landscape.h(v.plan.z*C.PITCH)+(v.plan.mode==='land'?1.1:3.34),v.plan.z*C.PITCH):
         view.position(m.id,true);
       m.grouped=false;m.targets=m.p?[m.p]:null;m.angle=undefined;
     }
-    const blocked=(x,y,w,h)=>taken.some(q=>x<q.x+q.w+5&&x+w+5>q.x&&y<q.y+q.h+6&&y+h+6>q.y);
+    // Compact badges have a 1.5 px rim. A 4 px vertical gap between their
+    // hit boxes keeps both clocks legible on the train–mill sightline at 320.
+    const blocked=(x,y,w,h)=>taken.some(q=>x<q.x+q.w+5&&x+w+5>q.x&&y<q.y+q.h+4&&y+h+4>q.y);
     const fits=(x,y,w,h)=>x>=3&&x+w<=view.w-3&&y>=high&&y+h<=low&&!blocked(x,y,w,h);
     for(const m of marks){
       const p=m.p;
@@ -91994,7 +92020,8 @@ const BayUI=(()=>{
     const b=T.site(s,id);
     if(id&&(!b?.built||T.designs[b.type].fixed))return;
     const c=view.snapshot();
-    const spots=T.spots(s,type,id,{x:c.x/C.PITCH,z:c.z/C.PITCH});
+    const suggested=!id&&!top()&&U.goal(s).project===type;
+    const spots=T.spots(s,type,id,suggested?null:{x:c.x/C.PITCH,z:c.z/C.PITCH});
     if(!spots.length){
       show('no-room',type);return;
     }
@@ -92360,7 +92387,10 @@ const BayUI=(()=>{
       case 'focus':if(p?.target)travelTo(p.target);break;
       case 'locate':{
         const g=U.goal(s);
-        if(T.site(s,g.target))travelTo(g.target,.42,13.8);
+        if(g.lot){
+          view.go(view.frame(g.lot.x*C.PITCH,g.lot.z*C.PITCH,13.8,.42),perf(),compact()?0:.52);fx('camera',compact()?0:.52);
+        }else if(g.project)propose(g.project);
+        else if(T.site(s,g.target))travelTo(g.target,.42,13.8);
         break;
       }
       case 'pin':
@@ -92676,7 +92706,7 @@ const BayUI=(()=>{
     tick();cancelPointers();hiddenAt=Date.now();S.suspend(true);save();
   }
   function wake(){
-    if(!bootDone||!hiddenAt||document.hidden)return;
+    if(!bootDone||!hiddenAt||document.hidden||stale)return;
     const elapsed=Math.max(0,(Date.now()-hiddenAt)/1000);
     hiddenAt=0;T.resume(s,elapsed);anchor();S.suspend(false);settle();renderUI();save();
     lastFrame=-1;lastCount=perf();count=0;
