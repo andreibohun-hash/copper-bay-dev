@@ -620,6 +620,7 @@ const CFG = {
   SLOTS: 2,                // Includes the active job
   LESSONS: 3,              // One lesson plus two unaided completions
   FIRST_BAKE: 45,          // The short introductory batch, no discount
+  BAKERY_HELP: .15,        // Voluntary baking after mastery, matched-visit study
   DISCOUNT: .20,           // At most this fraction per batch
   WHEAT: 120,              // Growth after sowing
   CORN: 240,               // Growth after sowing
@@ -924,7 +925,9 @@ const Town=(()=>{
     // Optional research profile. Keep the introduction, price and product
     // identical. Disable the time incentive only after this craft is learned.
     if(kind==='bake'&&!s.skills.bake||s.settings.equalTime&&canAuto(s,kind))return base;
-    return base*(1-C.DISCOUNT);
+    // New rates apply only to new orders. An existing order owns its saved j.fast.
+    const saving=kind==='bake'&&mastered(s,kind)?Math.min(C.DISCOUNT,C.BAKERY_HELP):C.DISCOUNT;
+    return base*(1-saving);
   }
   function lessonAt(s,kind){
     const planting=plantSteps.includes(kind);
@@ -85389,6 +85392,8 @@ const DoughBench=(()=>{
     TRAVEL:.213,          // full stroke as a fraction of viewport height
     SEAT:.65,             // release in the mouth of the oven finishes the slide
     SNAP:.158,            // seconds to settle the last bit under momentum
+    DEPTH:2.705,          // loaf clears the stone lip, handle remains just outside
+    REVEAL:3.2,           // local seconds for the crust to open after a slow knead
     REGRIP:6,             // CSS pixels before interpreting movement on a scored loaf
     BAKE:15.1,            // s, fallback bake when the host gives no oven clock
     DRAG:.045,            // reject static taps in the work area
@@ -85505,13 +85510,13 @@ const DoughBench=(()=>{
   }
 
   function flameBed(parent,own){
-    const fire=group(parent,[.52,.037,-3.46]),k=workshop(fire,515);
+    const fire=group(parent,[.52,.037,-3.906]),k=workshop(fire,515);
     const {body,wood}=k;
     for(let i=0;i<13;i++){
-      const x=wood.rand(-1.3,1),z=wood.rand(-.22,.08);
+      const x=wood.rand(-1.3,1),z=wood.rand(-.105,.056);
       wood.bar([x,.07,z],[x+.312,.16,z+.14],.081,wood.any(ash),.085,9);
     }
-    for(let i=0;i<58;i++)body.ball([body.rand(-1.39,1.09),.036,body.rand(-.13,.37)],body.rand(.02,.068),body.any(ash),6);
+    for(let i=0;i<58;i++)body.ball([body.rand(-1.39,1.09),.036,body.rand(-.109,.168)],body.rand(.02,.068),body.any(ash),6);
     k.finish();
     const flameMat=new T3.ShaderMaterial({
       uniforms:{time:{value:0}},transparent:true,depthWrite:false,side:T3.DoubleSide,blending:T3.AdditiveBlending,
@@ -85540,7 +85545,7 @@ const DoughBench=(()=>{
     const tongues=new Kit(321),quad=new T3.PlaneGeometry(1,1,1,9);
     for(let j=0;j<40;j++){
       const x=tongues.rand(-1.22,1.13),h=tongues.rand(.19,.62)+.68*Math.exp(-((x+.05)**2)*7);
-      tongues.add(quad,[x,h/2+.03,tongues.rand(-.29,.19)],[tongues.rand(.16,.42),h,1],shade('ffe8cf',tongues.rand(.1,1)));
+      tongues.add(quad,[x,h/2+.03,tongues.rand(-.143,.127)],[tongues.rand(.16,.42),h,1],shade('ffe8cf',tongues.rand(.1,1)));
     }
     quad.dispose();
     fire.add(tongues.mesh(flameMat,false,false));
@@ -85550,7 +85555,7 @@ const DoughBench=(()=>{
     attach(fire,glow,[.23,.36,.15],null,[2.73,1.86,1]);
     const sparks=new Kit(101),sparkMat=new T3.MeshBasicMaterial({vertexColors:true});
     own.push(sparkMat);
-    for(let j=0;j<94;j++)sparks.ball([sparks.rand(-1.38,1.12),sparks.rand(.05,.17),sparks.rand(.014,.36)],[.046,.021,.022],sparks.any(['ff7908','e43905','ffa10a']),6);
+    for(let j=0;j<94;j++)sparks.ball([sparks.rand(-1.38,1.12),sparks.rand(.05,.17),sparks.rand(.014,.165)],[.046,.021,.022],sparks.any(['ff7908','e43905','ffa10a']),6);
     fire.add(sparks.mesh(sparkMat,false,false));
     const light=new T3.PointLight(0xff8a30,1,2.64,1.65);
     attach(fire,light,[.03,.857,.94]);
@@ -85958,7 +85963,7 @@ const DoughBench=(()=>{
 
     const ray=new T3.Raycaster(),ndc=new T3.Vector2(),v3=new T3.Vector3(),o3=new T3.Vector3(),d3=new T3.Vector3(),inv=new T3.Matrix4();
     let g=null,time=0,lastT=null,pulseAt=-1e9,bakeStart=null,bakedAt=null;
-    let view=null,width=390,height=844,settling=null;
+    let view=null,width=390,height=844,settling=null,previousBrown=null;
 
     // ------------------------------------------------ camera
     const shotOf=()=>work.stage==='baking'?'baking':work.stage==='baked'?'baked':'work';
@@ -86190,6 +86195,11 @@ const DoughBench=(()=>{
       if(work.stage==='baking'&&work.loaded&&ovenState().heat>=1){work.stage='take';play('wood',.6,.5);}
       if(work.stage==='baked'&&bakedAt===null)bakedAt=time;
       const brown=brownNow();
+      // The seam crackles once while rising, never on a ready-loaf replay.
+      if(previousBrown!==null&&previousBrown<.63&&brown>=.63&&brown<1&&work.stage==='baking'){
+        play('crack',.43,.5);
+      }
+      previousBrown=brown;
       heatArt(reduced?0:time);
       // Slide over the stone sill without shrinking or replacing the loaf.
       let slide=work.peel;
@@ -86198,7 +86208,7 @@ const DoughBench=(()=>{
         slide=mix(settling.from,work.peel,1-(1-u)**3);
         if(u>=1)settling=null;
       }
-      peel.position.set(hearth.position.x*slide,.031*Math.sin(PI*slide),-2.328*slide);
+      peel.position.set(hearth.position.x*slide,.031*Math.sin(PI*slide),-BENCH.DEPTH*slide);
       peel.rotation.y=-.033*slide;
       loaf.rebuild(work,g,time,reduced,brown);
       trail.refresh(time);
@@ -92136,7 +92146,13 @@ const BayUI=(()=>{
     if(b?.line[0]?.id!==order.id&&!(e.watch&&b?.warm?.job===order.id)){leaveWork(true);return;}
     const oven=()=>{
       const until=order.until,origin=order.auto?order.start:(order.handAt??order.start);
-      return {now:s.now,until,heat:until==null?0:s.now>=until?1:clamp((s.now-origin)/Math.max(.001,until-origin))};
+      const cooked=until==null?0:s.now>=until?1:clamp((s.now-origin)/Math.max(.001,until-origin));
+      // If the player shaped the bread for longer than the entire order,
+      // it is already in storage on release. Still let the score open on
+      // this peel before offering the pull. No second clock in the ledger.
+      const showCrust=!e.watch&&order.kind==='bake'&&order.handAt!=null&&!compact();
+      const rise=showCrust?clamp((s.now-order.handAt)/DoughBench.BENCH.REVEAL):1;
+      return {now:s.now,until,heat:Math.min(cooked,rise),finishing:cooked===1&&rise<1};
     };
     let bench;
     try{bench=view.enter(e.job,sound,haptic,oven);}
@@ -92235,14 +92251,15 @@ const BayUI=(()=>{
       p.benchStage=st.stage;p.missteps=0;p.hintAt=t;p.last=t;
       p.hinted=j.lesson&&s.settings.hints;p.force=false;
     }
-    const hot=p.loaded&&o.until>s.now;
-    const value=hot?p.heating().heat:p.ended?1:st.stage==='take'?st.travel:clamp(st.progress);
+    const oven=p.loaded?p.heating():null;
+    const finishing=oven?.finishing,hot=p.loaded&&(o.until>s.now||finishing);
+    const value=hot?oven.heat:p.ended?1:st.stage==='take'?st.travel:clamp(st.progress);
     const heading=p.ended?(automatic?'Ready':p.nextTool?'Next · '+T.crafts[T.phase(o)].name:
       o.until&&o.until>s.now?(o.kind==='sow'?'Growing':'Milling')+' · '+U.time(o.until-s.now):st.took?'Fresh bread':'Done'):
-      hot?'Baking · '+U.time(o.until-s.now):p.down&&(st.seated||!p.loaded&&st.progress>=1)?'Let go':st.label;
+      finishing?'Crust rising':hot?'Baking · '+U.time(o.until-s.now):p.down&&(st.seated||!p.loaded&&st.progress>=1)?'Let go':st.label;
     const badge=hands.querySelector('.work-title');
     if(p.loaded){
-      const next=p.ended?'Fresh from the oven':hot?'Baking · 2 loaves':'Bread is ready';
+      const next=p.ended?'Fresh from the oven':finishing?'In the oven':hot?'Baking · 2 loaves':'Bread is ready';
       if(badge.textContent!==next)badge.textContent=next;
       const leave=hands.querySelector('.leave');
       if(!leave.classList.contains('return-town')){
